@@ -5444,6 +5444,10 @@ local function create()
 	frame = f
 	frame:SetSize(FRAME_W, FRAME_H)
 	frame:SetPoint("CENTER")
+	-- (1.3.2) Por encima del gestor de tiempos de reutilización de Blizzard y del resto del HUD,
+	-- que están en MEDIUM con niveles altos y se pintaban encima. Los diálogos van en DIALOG.
+	frame:SetFrameStrata("HIGH")
+	if frame.SetToplevel then frame:SetToplevel(true) end
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:SetClampedToScreen(true)

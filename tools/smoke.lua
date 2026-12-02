@@ -1168,6 +1168,27 @@ do
 		assert(ns.CapGuildCache({ guildCache = { a = { t = 1 } } }, 5) == 0, "caché: por debajo del tope no toca nada")
 		print_("OK caché de jugadores vistos con tope (se quedan las más recientes)")
 	end
+	-- (1.3.2) Susurros a quien ya se ha ido: no se envían y el «no encontrado» del juego se oculta.
+	do
+		ERR_CHAT_PLAYER_NOT_FOUND_S = "No se ha podido encontrar a '%s'."
+		local sent = {}
+		local realSend = LG.SendCommMessage
+		LG.SendCommMessage = function(_, _, _, channel, target) sent[#sent + 1] = channel .. ":" .. tostring(target) end
+		ns.roster["Fugaz Prisas"] = { online = false, rankIndex = 3, level = 20 }
+		LG:Send("FILL", { x = 1 }, "WHISPER", "Fugaz Prisas", "BULK")
+		assert(#sent == 0, "susurros: a un desconectado no se envía nada")
+		ns.roster["Fugaz Prisas"].online = true
+		LG:Send("FILL", { x = 1 }, "WHISPER", "Fugaz Prisas", "BULK")
+		assert(#sent == 1, "susurros: a un conectado sí")
+		assert(ns.FilterNotFound(nil, "CHAT_MSG_SYSTEM", "No se ha podido encontrar a 'Fugaz Prisas'.") == true, "susurros: el aviso de un susurro del addon se oculta")
+		LG:Send("FILL", { x = 2 }, "WHISPER", "Fugaz Prisas", "BULK")
+		assert(#sent == 1, "susurros: tras «no encontrado» no se le vuelve a enviar")
+		assert(ns.FilterNotFound(nil, "CHAT_MSG_SYSTEM", "No se ha podido encontrar a 'Otro Cualquiera'.") == false, "susurros: el aviso de un susurro escrito a mano se ve")
+		assert(ns.FilterNotFound(nil, "CHAT_MSG_SYSTEM", "Has subido de nivel.") == false, "susurros: otros mensajes del sistema no se tocan")
+		ns.roster["Fugaz Prisas"] = nil
+		LG.SendCommMessage = realSend
+		print_("OK susurros a quien se ha ido: no se envían y el aviso del juego se oculta")
+	end
 	-- Tiempos: mejor marca por mazmorra.
 	local times = ns.DungeonTimes()
 	-- Récords: solo partidas oficiales (intento pagado por los cinco). En la de Cuevas uno no tenía

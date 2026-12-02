@@ -59,9 +59,55 @@ function ns.GuildAnnounce(text)
 	if send then pcall(send, text:sub(1, 255), channel) end
 end
 
+-- Susurros a quien ya no está (1.3.2). El addon contesta por susurro a quien acaba de entrar
+-- (lo que le falta, en trozos); si sale enseguida, cada trozo pendiente sacaba en el chat
+-- «No se ha podido encontrar a ...» de Blizzard. Ahora: no se envía a quien la lista de la
+-- hermandad da por desconectado ni a quien ya dio «no encontrado» (10 min), y ese aviso del
+-- juego se oculta solo si responde a un susurro del addon de los últimos 2 minutos (los
+-- susurros escritos a mano siguen avisando).
+do
+	local whispered, gone = {}, {}
+	local function norm(name) return name and ns.FullName(name) or nil end
+	function ns.WhisperBlocked(target)
+		local key = norm(target)
+		if not key then return true end
+		if gone[key] and gone[key] > GetTime() then return true end
+		local r = ns.roster and ns.roster[key]
+		return r ~= nil and r.online == false
+	end
+	function ns.NoteWhisper(target)
+		local key = norm(target)
+		if key then whispered[key] = GetTime() end
+	end
+	local pattern
+	function ns.FilterNotFound(_, _, msg)
+		if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
+		if not pattern then
+			local fmt = ERR_CHAT_PLAYER_NOT_FOUND_S
+			if type(fmt) ~= "string" then return false end
+			pattern = "^" .. fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)") .. "$"
+		end
+		local name = msg:match(pattern)
+		local key = name and norm(name)
+		local t = key and whispered[key]
+		if not t or GetTime() - t > 120 then return false end
+		gone[key] = GetTime() + 600
+		return true
+	end
+	local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+	if add then add("CHAT_MSG_SYSTEM", ns.FilterNotFound) end
+end
+
 function LG:Send(kind, data, channel, target, prio)
 	if not self:HasConsent() then return end
 	channel = channel or "GUILD"
+	if channel == "WHISPER" then
+		if ns.WhisperBlocked(target) then
+			self:Debug("susurro omitido (desconectado)", kind, target or "")
+			return
+		end
+		ns.NoteWhisper(target)
+	end
 	if channel == "GUILD" then
 		if self:InTestMode() then
 			-- Modo prueba: nunca por el canal de la hermandad real; el grupo hace de

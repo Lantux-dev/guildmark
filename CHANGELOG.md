@@ -6,6 +6,8 @@
 - **Fixed: guild achievement toasts sometimes stopped appearing** until /reload. If a toast was showing while the interface was hidden or during a loading screen, its animation never finished and blocked the queue. Toasts now clear themselves after their time.
 - **Fixed: alerts (deaths, revenge, achievements) could be skipped.** The background work that recalculates achievements was restarted with every piece of new data, so in busy moments it never finished. It now finishes and runs again afterwards, and changes that only affect who is online no longer restart it.
 - "You're doing that too fast": the guild roster is requested at most every 30 seconds, and group changes inside battlegrounds and arenas no longer request it.
+- **Fixed: "No player named ... is currently playing" spam.** When someone logged in and out quickly, the addon kept sending them the rest of the sync by whisper, and every pending piece printed that game message. Whispers now skip members the guild roster shows offline or who already bounced, and the game message is hidden only when it answers a whisper the addon sent in the last 2 minutes (your own whispers still warn you).
+- The Guildmark window now draws above the game's Cooldown Manager and the rest of the HUD.
 
 ---
 
@@ -13,6 +15,8 @@
 - **Arreglado: a veces dejaban de salir los carteles de logros de hermandad** hasta hacer /reload. Si un cartel se mostraba con la interfaz oculta o en una pantalla de carga, su animación no terminaba y bloqueaba la cola. Ahora los carteles se quitan solos pasado su tiempo.
 - **Arreglado: se podían saltar avisos (muertes, venganzas, logros).** El cálculo de logros en segundo plano se reiniciaba con cada dato nuevo, y en momentos de mucho movimiento no terminaba nunca. Ahora termina y se repite después, y los cambios que solo afectan a quién está conectado ya no lo reinician.
 - «Lo estás haciendo demasiado rápido»: la lista de la hermandad se pide como mucho cada 30 segundos, y los cambios de grupo dentro de campos de batalla y arenas ya no la piden.
+- **Arreglado: lluvia de «No se ha podido encontrar a ...».** Cuando alguien entraba y salía enseguida, el addon le seguía mandando por susurro el resto de la sincronización, y cada trozo pendiente sacaba ese aviso del juego. Ahora no se envía a quien la lista de la hermandad da por desconectado o ya dio «no encontrado», y el aviso del juego solo se oculta si responde a un susurro del addon de los últimos 2 minutos (tus susurros siguen avisando).
+- La ventana de Guildmark ahora se ve por encima del gestor de tiempos de reutilización del juego y del resto de la interfaz.
 
 
 ## 1.3.0 · 2026-11
