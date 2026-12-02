@@ -10,6 +10,7 @@
 - The Guildmark window now draws above the game's Cooldown Manager and the rest of the HUD.
 - **Fixed: achievement spam in guild chat after joining another guild.** The addon treated the sync with your previous guild as if it already knew the new one, and announced as new every achievement your own data completed there. Sync now counts per guild: after switching, the addon waits for the new guild (or 3 minutes) and saves what it already had without announcing it.
 - **Guild chat posts need an officer with the addon.** If nobody of officer rank in the guild uses Guildmark, nobody could turn announcements off, so the addon no longer posts in guild chat there (achievements, auctions, events...). As soon as an officer installs it, posts work as before and they decide.
+- **Officer warnings: battlegrounds no longer count as kill trading.** Killing the same player many times in a battleground is normal, so the "same victim many times in one day" warning now only looks at world kills. The honor counter check still includes battleground kills, because the game counter does too.
 
 ---
 
@@ -21,6 +22,7 @@
 - La ventana de Guildmark ahora se ve por encima del gestor de tiempos de reutilización del juego y del resto de la interfaz.
 - **Arreglado: lluvia de logros en el chat de hermandad al entrar en otra hermandad.** El addon daba por buena la sincronización con tu hermandad anterior como si ya conociera la nueva, y anunciaba como nuevos todos los logros que tus propios datos completaban allí. Ahora la sincronización cuenta por hermandad: al cambiar, el addon espera a la nueva (o 3 minutos) y guarda lo que ya tenía sin anunciarlo.
 - **Los avisos en el chat de hermandad necesitan un oficial con el addon.** Si nadie con rango de oficial usa Guildmark, nadie podría desactivarlos, así que el addon ya no escribe en el chat de esa hermandad (logros, subastas, eventos...). En cuanto un oficial lo instala, funciona como antes y decide él.
+- **Avisos para oficiales: los campos de batalla ya no cuentan como intercambio de kills.** Matar muchas veces al mismo en una BG es lo normal, así que el aviso de «la misma víctima muchas veces el mismo día» solo mira las kills en el mundo. La comprobación del contador de honor sí sigue contando las de BG, porque el contador del juego también las incluye.
 
 
 ## 1.3.0 · 2026-11

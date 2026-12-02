@@ -1236,6 +1236,28 @@ do
 		LG.InTestMode, LG.GuildData = realTest, realGD
 		print_("OK cambio de hermandad y chat de hermandad solo con oficiales con el addon")
 	end
+	-- (1.3.2) Avisos para oficiales: la misma víctima muchas veces en un campo de batalla es lo normal.
+	do
+		local gk = LG:GuildData()
+		local killer = "Avisos Prueba"
+		local function victimAlerts()
+			local n = 0
+			for _, a in ipairs(ns.Anomalies()) do if a.key:find("^victim|" .. killer, 1) then n = n + 1 end end
+			return n
+		end
+		local base = ns.Now() - 3600
+		local ids = {}
+		for i = 1, 5 do
+			local id = "bgtest" .. i
+			gk.kills[id] = { id = id, kind = "kill", honorable = true, bg = true, killerName = killer, victim = "Player-9-ABC", victimName = "Mismo Rival", t = base + i }
+			ids[#ids + 1] = id
+		end
+		assert(victimAlerts() == 0, "avisos: 5 kills a la misma víctima en BG no avisan")
+		for _, id in ipairs(ids) do gk.kills[id].bg = nil end
+		assert(victimAlerts() == 1, "avisos: 5 kills a la misma víctima en el mundo sí avisan")
+		for _, id in ipairs(ids) do gk.kills[id] = nil end
+		print_("OK avisos para oficiales: la misma víctima en BG no cuenta como intercambio de kills")
+	end
 	-- Tiempos: mejor marca por mazmorra.
 	local times = ns.DungeonTimes()
 	-- Récords: solo partidas oficiales (intento pagado por los cinco). En la de Cuevas uno no tenía

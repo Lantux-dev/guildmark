@@ -190,10 +190,12 @@ function ns.Anomalies()
 
 		-- (la comparación con la inspección va aparte, para todos los miembros)
 
-		-- Misma víctima muchas veces el mismo día.
+		-- Misma víctima muchas veces el mismo día. Solo en el mundo: en un campo de batalla
+		-- matar una y otra vez al mismo es lo normal (1.3.2; antes casi todos los avisos eran de BG).
+		-- El contador de honor de arriba sí las cuenta: el del juego también las incluye.
 		local perDay = {}
 		for _, k in ipairs(kills) do
-			if now - k.t <= WINDOW then
+			if now - k.t <= WINDOW and not k.bg then
 				local key = ("%s|%d"):format(k.victim or k.victimName or "?", math.floor(k.t / DAY))
 				perDay[key] = perDay[key] or {}
 				table.insert(perDay[key], k)
