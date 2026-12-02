@@ -709,7 +709,7 @@ local announced -- (más abajo)
 -- Ajuste personal: carteles en pantalla. Ajuste de hermandad (oficiales): escribir los
 -- logros en el chat; tiene que ser de hermandad porque lo escribe un addon cualquiera.
 function ns.AchToastsOn() return not (LG.db and LG.db.profile.achToast == false) end
-function ns.AchChatOn() return ns.GuildSetting("achChat", true) and true or false end
+function ns.AchChatOn() return ns.GuildSetting("achChat", ns.GuildHasAddonOfficer()) and true or false end
 local function toastAch(entry) if ns.AchToastsOn() and ns.ShowAchievementToast then ns.ShowAchievementToast(entry) end end
 local function toastLevel(level) if ns.AchToastsOn() and ns.ShowGuildLevelToast then ns.ShowGuildLevelToast(level) end end
 
@@ -744,7 +744,7 @@ ns.handlers.ACH = function(sender, rec)
 	-- (si no, solo lo veía el primero en darse cuenta). Solo si es de verdad reciente y
 	-- este addon ya está al día (no recién instalado esperando la sincronización).
 	local toast = not old and type(rec.t) == "number" and ns.Now() - rec.t <= TOAST_WINDOW
-		and (LG.lastSync or next(g.achievements) ~= nil)
+		and (ns.SyncedHere() or next(g.achievements) ~= nil)
 	local levelBefore = toast and ns.GuildLevel(ns.AchievementState().points)
 	if ns.MergeAchievement(g, rec) then
 		markKnown(rec.id)
@@ -812,8 +812,9 @@ function Achievements:Check()
 	self.combatPending = nil
 	-- Al entrar, la sincronización grande (SYNC) tarda en llegar: hasta entonces faltan
 	-- los logros que la hermandad ya tenía y saldrían como nuevos. Se espera a que llegue.
-	local waited = GetTime() - (self.enabledAt or 0)
-	if not LG.lastSync and waited < SYNC_GRACE then
+	-- Por hermandad (1.3.2): al cambiar de hermandad la espera vuelve a empezar.
+	local waited = GetTime() - math.max(self.enabledAt or 0, ns.GuildSince())
+	if not ns.SyncedHere() and waited < SYNC_GRACE then
 		if not self.graceTimer then
 			self.graceTimer = self:ScheduleTimer(function()
 				self.graceTimer = nil
@@ -824,7 +825,7 @@ function Achievements:Check()
 	end
 	-- Sin sincronizar y sin logros guardados (addon recién instalado y nadie contesta):
 	-- se guardan sin anunciarlos, porque seguramente la hermandad ya los tenía.
-	local silent = not LG.lastSync and next(g.achievements) == nil
+	local silent = not ns.SyncedHere() and next(g.achievements) == nil
 	if ns.SYNC_DATA_CHANGED or GetTime() - (self.lastFull or -math.huge) >= FULL_CHECK_EVERY then
 		ns.InvalidateAchievements()
 		self.lastFull = GetTime()

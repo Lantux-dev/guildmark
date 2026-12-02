@@ -1207,6 +1207,35 @@ do
 		LG.SendCommMessage = realSend
 		print_("OK susurros a quien se ha ido: no se envían y el aviso del juego se oculta")
 	end
+	-- (1.3.2) Cambiar de hermandad: la sincronización con la anterior no cuenta, y sin oficiales
+	-- con el addon no se escribe en el chat de hermandad (nadie podría apagarlo).
+	do
+		local savedSync = LG.lastSync
+		LG.lastSync = { from = "X", t = 1, guild = "Otra Hermandad" }
+		assert(not ns.SyncedHere(), "hermandad nueva: la sincronización de la anterior no vale")
+		LG.lastSync = { from = "X", t = 1, guild = LG:GuildName() }
+		assert(ns.SyncedHere(), "misma hermandad: la sincronización vale")
+		LG.lastSync = savedSync
+		local realCan = ns.CanManageEvents
+		local realTest, realGD = LG.InTestMode, LG.GuildData
+		local gd = LG:GuildData()
+		LG.InTestMode = function() return false end
+		LG.GuildData = function() return gd end
+		local savedChat, savedAch = gd.settings.guildChat, gd.settings.achChat
+		gd.settings.guildChat, gd.settings.achChat = nil, nil
+		ns.CanManageEvents = function() return false end
+		assert(not ns.GuildHasAddonOfficer() and not ns.GuildChatOn() and not ns.AchChatOn(), "sin oficiales con el addon: nada en el chat de hermandad")
+		-- Un oficial (que no soy yo) con el addon y en la lista de la hermandad.
+		local officer
+		for name in pairs(gd.members) do if ns.roster[name] and name ~= ns.PlayerFullName() then officer = name break end end
+		assert(officer, "prueba: hay otro miembro con el addon en la lista")
+		ns.CanManageEvents = function(name) return name == officer end
+		assert(ns.GuildHasAddonOfficer() and ns.GuildChatOn() and ns.AchChatOn(), "con un oficial con el addon: activado por defecto")
+		ns.CanManageEvents = realCan
+		gd.settings.guildChat, gd.settings.achChat = savedChat, savedAch
+		LG.InTestMode, LG.GuildData = realTest, realGD
+		print_("OK cambio de hermandad y chat de hermandad solo con oficiales con el addon")
+	end
 	-- Tiempos: mejor marca por mazmorra.
 	local times = ns.DungeonTimes()
 	-- Récords: solo partidas oficiales (intento pagado por los cinco). En la de Cuevas uno no tenía

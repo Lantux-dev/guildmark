@@ -879,6 +879,8 @@ function LG:AfterLogin()
 end
 
 function LG:RememberCharacter()
+	-- Al cambiar de hermandad: empieza a contar desde cuándo se está en ella (Comm.lua).
+	if ns.GuildSince then ns.GuildSince() end
 	local _, classFile = UnitClass("player")
 	self.db.global.chars[ns.PlayerFullName()] = {
 		class = classFile,

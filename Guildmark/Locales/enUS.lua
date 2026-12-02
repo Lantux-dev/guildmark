@@ -1675,6 +1675,7 @@ L["Escribir los logros de hermandad en el chat de hermandad"] = "Post guild achi
 L["Logros en el chat"] = "Achievements in chat"
 L["Lo escribe el addon de un miembro cualquiera, así que es un ajuste de la hermandad: lo cambian los oficiales. Los carteles en pantalla siguen saliendo."] = "Any member's addon may post it, so this is a guild setting changed by officers. On-screen banners still show."
 L["Logros en el chat de hermandad: %s (lo deciden los oficiales)."] = "Achievements in guild chat: %s (officers decide)."
+L["Ningún oficial de esta hermandad tiene el addon: no se escribe nada en el chat de hermandad."] = "No officer in this guild has the addon: nothing is posted in guild chat."
 
 -- 1.2.0: JcJ > Cazadores y rachas
 L["Imparable"] = "Unstoppable"

@@ -8,6 +8,8 @@
 - "You're doing that too fast": the guild roster is requested at most every 30 seconds, and group changes inside battlegrounds and arenas no longer request it.
 - **Fixed: "No player named ... is currently playing" spam.** When someone logged in and out quickly, the addon kept sending them the rest of the sync by whisper, and every pending piece printed that game message. Whispers now skip members the guild roster shows offline or who already bounced, and the game message is hidden only when it answers a whisper the addon sent in the last 2 minutes (your own whispers still warn you).
 - The Guildmark window now draws above the game's Cooldown Manager and the rest of the HUD.
+- **Fixed: achievement spam in guild chat after joining another guild.** The addon treated the sync with your previous guild as if it already knew the new one, and announced as new every achievement your own data completed there. Sync now counts per guild: after switching, the addon waits for the new guild (or 3 minutes) and saves what it already had without announcing it.
+- **Guild chat posts need an officer with the addon.** If nobody of officer rank in the guild uses Guildmark, nobody could turn announcements off, so the addon no longer posts in guild chat there (achievements, auctions, events...). As soon as an officer installs it, posts work as before and they decide.
 
 ---
 
@@ -17,6 +19,8 @@
 - «Lo estás haciendo demasiado rápido»: la lista de la hermandad se pide como mucho cada 30 segundos, y los cambios de grupo dentro de campos de batalla y arenas ya no la piden.
 - **Arreglado: lluvia de «No se ha podido encontrar a ...».** Cuando alguien entraba y salía enseguida, el addon le seguía mandando por susurro el resto de la sincronización, y cada trozo pendiente sacaba ese aviso del juego. Ahora no se envía a quien la lista de la hermandad da por desconectado o ya dio «no encontrado», y el aviso del juego solo se oculta si responde a un susurro del addon de los últimos 2 minutos (tus susurros siguen avisando).
 - La ventana de Guildmark ahora se ve por encima del gestor de tiempos de reutilización del juego y del resto de la interfaz.
+- **Arreglado: lluvia de logros en el chat de hermandad al entrar en otra hermandad.** El addon daba por buena la sincronización con tu hermandad anterior como si ya conociera la nueva, y anunciaba como nuevos todos los logros que tus propios datos completaban allí. Ahora la sincronización cuenta por hermandad: al cambiar, el addon espera a la nueva (o 3 minutos) y guarda lo que ya tenía sin anunciarlo.
+- **Los avisos en el chat de hermandad necesitan un oficial con el addon.** Si nadie con rango de oficial usa Guildmark, nadie podría desactivarlos, así que el addon ya no escribe en el chat de esa hermandad (logros, subastas, eventos...). En cuanto un oficial lo instala, funciona como antes y decide él.
 
 
 ## 1.3.0 · 2026-11

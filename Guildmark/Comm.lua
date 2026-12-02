@@ -39,7 +39,7 @@ ns.handlers = {}
 -- solo quien hace la acción, para que no salga repetido. En modo prueba, al grupo.
 -- Los oficiales lo apagan en Ajustes (ajuste de hermandad "guildChat").
 function ns.GuildAnnounce(text)
-	if not LG:HasConsent() or not text or not (ns.GuildSetting and ns.GuildSetting("guildChat", true)) then return end
+	if not LG:HasConsent() or not text or not (ns.GuildChatOn and ns.GuildChatOn()) then return end
 	-- Sin conocer todavía los ajustes de la hermandad (personaje recién llegado, sincronización
 	-- pendiente) no se escribe: podría tener desactivados los avisos y aquí saldrían por defecto.
 	-- Vale si ya hay ajustes guardados, si ha llegado la sincronización o tras 3 min sin respuesta.
@@ -551,7 +551,7 @@ ns.handlers.SYNC = withGuild(function(g, sender, data, distribution)
 	-- La sincronización cuenta como hecha cuando llega el último trozo (los logros
 	-- esperan a tenerla entera para no anunciar como nuevos los que ya había).
 	if type(data._parts) ~= "number" or data._part == data._parts then
-		LG.lastSync = { from = sender, t = ns.Now() }
+		LG.lastSync = { from = sender, t = ns.Now(), guild = LG:GuildName() }
 	end
 	ns.SyncLog("sync", { from = sender, part = data._part, parts = data._parts,
 		kills = data.kills and #data.kills or 0, runs = data.runs and #data.runs or 0 })
@@ -869,11 +869,26 @@ ns.handlers.DREQ = function(sender, data, distribution, rawSender)
 	LG:SendParts("FILL", { kills = kills, runs = runs }, "WHISPER", rawSender or sender, "BULK")
 end
 
--- ¿Conozco ya lo de la hermandad? (sincronización recibida en esta sesión, o 3 min sin respuesta).
--- Hasta entonces no se escribe en el chat ni se anuncia la hermandad a la red con datos a medias.
+-- (1.3.2) Todo esto es por hermandad: al entrar en otra sin salir del juego, la sincronización
+-- con la anterior no vale (antes sí, y la nueva anunciaba en su chat como nuevos los logros
+-- que salían de tus datos). GuildSince = desde cuándo estoy en la hermandad actual.
+do
+	local seenGuild, seenSince
+	function ns.GuildSince()
+		local name = LG:GuildName()
+		if seenSince == nil or name ~= seenGuild then seenGuild, seenSince = name, GetTime() end
+		return math.max(seenSince, LG.loginAt or seenSince)
+	end
+end
+function ns.SyncedHere()
+	return LG.lastSync ~= nil and LG.lastSync.guild == LG:GuildName()
+end
+
+-- ¿Conozco ya lo de la hermandad? (sincronización con ESTA hermandad en esta sesión, o 3 min
+-- en ella sin respuesta). Hasta entonces no se escribe en el chat ni se anuncia a la red.
 function ns.SyncSettled()
-	if LG:InTestMode() or LG.lastSync then return true end
-	return LG.loginAt ~= nil and GetTime() - LG.loginAt > 180
+	if LG:InTestMode() or ns.SyncedHere() then return true end
+	return LG.loginAt ~= nil and GetTime() - ns.GuildSince() > 180
 end
 
 local function recentCache(cache, max)

@@ -59,6 +59,23 @@ function ns.GuildSetting(key, default)
 	return s.value
 end
 
+-- (1.3.2) ¿Alguien que puede cambiar los ajustes de la hermandad (oficial) tiene el addon?
+-- Si no, nadie podría apagar los avisos en el chat de hermandad: no se escriben (ni los logros).
+-- g.members son los que tienen el addon; el rango sale de la lista de la hermandad.
+function ns.GuildHasAddonOfficer()
+	if LG:InTestMode() then return true end
+	local g = LG:GuildData()
+	if not g then return false end
+	local me = ns.PlayerFullName()
+	if me and ns.CanManageEvents(me) then return true end
+	for name in pairs(g.members) do
+		if ns.roster[name] and ns.CanManageEvents(name) then return true end
+	end
+	return false
+end
+-- Avisos en el chat de hermandad: lo decide un oficial; sin ninguno con el addon, no.
+function ns.GuildChatOn() return ns.GuildSetting("guildChat", ns.GuildHasAddonOfficer()) and true or false end
+
 function ns.MergeSetting(g, rec, sender)
 	if type(rec.key) ~= "string" or type(rec.t) ~= "number" then return false end
 	if sender and rec.by ~= sender then return false end

@@ -3033,8 +3033,10 @@ views.settings = function()
 		function() p.achToast = not ns.AchToastsOn(); refresh() end,
 		{ L["Carteles de logro"], L["El cartel grande que sale al conseguir la hermandad un logro o subir de nivel. Solo te afecta a ti."] })
 	if LG:GuildData() then
-		local on = ns.GuildSetting("guildChat", true)
-		if ns.CanManageEvents(ns.PlayerFullName()) then
+		local on = ns.GuildChatOn()
+		if not ns.GuildHasAddonOfficer() then
+			line(rows, grey(L["Ningún oficial de esta hermandad tiene el addon: no se escribe nada en el chat de hermandad."]), 1)
+		elseif ns.CanManageEvents(ns.PlayerFullName()) then
 			toggleRow(rows, L["Anunciar en el chat de hermandad (subastas, pedidos, proyectos, eventos...)"], on,
 				function() ns.SetGuildSetting("guildChat", not on); refresh() end,
 				{ L["Chat de hermandad"], L["Lo escribe quien hace la acción, y lo ven también los que no tienen el addon. Es un ajuste de la hermandad: lo cambian los oficiales."] })
