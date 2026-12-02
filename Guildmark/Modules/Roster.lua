@@ -129,6 +129,13 @@ function Roster:Update()
 			if not fresh[name] then light = false break end
 		end
 	end
+	-- Quien acaba de desconectarse: fuera de la cola lo que le íbamos a susurrar (Comm.lua).
+	if ns.WhisperTargetLeft then
+		for name, r in pairs(fresh) do
+			local o = ns.roster[name]
+			if o and o.online and not r.online then ns.WhisperTargetLeft(name) end
+		end
+	end
 	ns.roster = fresh
 	LG:DataChanged(light)
 end

@@ -1185,6 +1185,24 @@ do
 		assert(#sent == 1, "susurros: tras «no encontrado» no se le vuelve a enviar")
 		assert(ns.FilterNotFound(nil, "CHAT_MSG_SYSTEM", "No se ha podido encontrar a 'Otro Cualquiera'.") == false, "susurros: el aviso de un susurro escrito a mano se ve")
 		assert(ns.FilterNotFound(nil, "CHAT_MSG_SYSTEM", "Has subido de nivel.") == false, "susurros: otros mensajes del sistema no se tocan")
+		-- Lo que ya estaba en la cola de envío para él se neutraliza (no sale, cuenta como enviado).
+		-- (la prueba no carga ChatThrottleLib: se imita su estructura de colas)
+		local realCTL = ChatThrottleLib
+		ChatThrottleLib = { Prio = { ALERT = { ByName = {} }, NORMAL = { ByName = {} }, BULK = { ByName = {} } } }
+		local ctl = ChatThrottleLib
+		local called = 0
+		local function realF() called = called + 1 end
+		local pipe = { { f = realF, "LantuxGuild", "x", "WHISPER", "Fugaz Prisas", n = 4, nSize = 255 },
+			{ f = realF, "LantuxGuild", "y", "GUILD", n = 3, nSize = 255 },
+			{ f = realF, "LantuxGuild", "z", "WHISPER", "Otro Cualquiera", n = 4, nSize = 255 } }
+		ctl.Prio.BULK.ByName["__prueba"] = pipe
+		assert(ns.PurgeWhispers("Fugaz Prisas") == 1, "susurros: se vacía solo lo pendiente para quien se fue")
+		assert(pipe[1].f ~= realF and pipe[1].f() == true and pipe[2].f == realF and pipe[3].f == realF, "susurros: lo de la hermandad y de otros sigue en la cola")
+		-- La lista de la hermandad lo da por desconectado: también se vacía.
+		LG:Send("FILL", { x = 3 }, "WHISPER", "Otro Cualquiera", "BULK")
+		ns.WhisperTargetLeft("Otro Cualquiera")
+		assert(pipe[3].f ~= realF, "susurros: al desconectarse (lista de la hermandad) se vacía su cola")
+		ChatThrottleLib = realCTL
 		ns.roster["Fugaz Prisas"] = nil
 		LG.SendCommMessage = realSend
 		print_("OK susurros a quien se ha ido: no se envían y el aviso del juego se oculta")

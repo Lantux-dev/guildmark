@@ -63,7 +63,7 @@ end
 -- (lo que le falta, en trozos); si sale enseguida, cada trozo pendiente sacaba en el chat
 -- «No se ha podido encontrar a ...» de Blizzard. Ahora: no se envía a quien la lista de la
 -- hermandad da por desconectado ni a quien ya dio «no encontrado» (10 min), y ese aviso del
--- juego se oculta solo si responde a un susurro del addon de los últimos 2 minutos (los
+-- juego se oculta solo si responde a un susurro del addon de los últimos 15 minutos (los
 -- susurros escritos a mano siguen avisando).
 do
 	local whispered, gone = {}, {}
@@ -79,6 +79,37 @@ do
 		local key = norm(target)
 		if key then whispered[key] = GetTime() end
 	end
+	-- Lo que ya está en la cola de envío (ChatThrottleLib, prioridad BULK) sigue saliendo aunque
+	-- el destinatario se haya ido: una sincronización completa son cientos de trozos y la cola
+	-- tarda minutos. Los pendientes para él se vacían: su función de envío pasa a no hacer nada
+	-- y a contar como enviado, así la cola sigue su curso sin tocar la librería.
+	local function noop() return true end
+	function ns.PurgeWhispers(target)
+		local key = norm(target)
+		local ctl = ChatThrottleLib
+		if not key or type(ctl) ~= "table" or type(ctl.Prio) ~= "table" then return 0 end
+		local n = 0
+		for _, prio in pairs(ctl.Prio) do
+			for _, pipe in pairs(type(prio) == "table" and prio.ByName or {}) do
+				for i = 1, #pipe do
+					local msg = pipe[i]
+					if type(msg) == "table" and msg.f ~= noop and msg[3] == "WHISPER" and type(msg[4]) == "string" and norm(msg[4]) == key then
+						msg.f = noop
+						msg.nSize = 1
+						n = n + 1
+					end
+				end
+			end
+		end
+		return n
+	end
+	-- La lista de la hermandad dice que se ha desconectado (Roster.lua).
+	function ns.WhisperTargetLeft(name)
+		local key = norm(name)
+		if not key or not whispered[key] then return end
+		gone[key] = GetTime() + 600
+		ns.PurgeWhispers(key)
+	end
 	local pattern
 	function ns.FilterNotFound(_, _, msg)
 		if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
@@ -90,7 +121,16 @@ do
 		local name = msg:match(pattern)
 		local key = name and norm(name)
 		local t = key and whispered[key]
-		if not t or GetTime() - t > 120 then return false end
+		-- Diagnóstico (GuildmarkDB.global.diag.notFound, los 15 últimos): si sigue saliendo alguno,
+		-- dice si era un susurro del addon y qué nombre traía.
+		if name and LG.db and LG.db.global and type(LG.db.global.diag) == "table" then
+			local log = LG.db.global.diag.notFound or {}
+			LG.db.global.diag.notFound = log
+			table.insert(log, { t = ns.Now(), name = name, key = key, addon = t and math.floor(GetTime() - t) or false })
+			while #log > 15 do table.remove(log, 1) end
+		end
+		if not t or GetTime() - t > 900 then return false end
+		if not (gone[key] and gone[key] > GetTime()) then ns.PurgeWhispers(key) end
 		gone[key] = GetTime() + 600
 		return true
 	end
