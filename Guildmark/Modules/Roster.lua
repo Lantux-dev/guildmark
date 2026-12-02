@@ -17,16 +17,23 @@ end
 function Roster:OnEnable()
 	ns.RegisterEvent(self, "GUILD_ROSTER_UPDATE", "Update")
 	ns.RegisterEvent(self, "PLAYER_GUILD_UPDATE", "Request")
-	ns.RegisterEvent(self, "GROUP_ROSTER_UPDATE", "Request")
+	ns.RegisterEvent(self, "GROUP_ROSTER_UPDATE", "OnGroupChanged")
 	self:RegisterMessage("LANTUX_GUILD_CHANGED", "Request")
 	self:Request()
 	self:ScheduleRepeatingTimer("Request", 60)
 end
 
 -- El servidor limita GuildRoster: los cambios de grupo (al aceptar misiones, al entrar y salir
--- gente) llegan a ráfagas y cada uno la pedía, y el juego contestaba «demasiado rápido».
-local ROSTER_EVERY = 15
+-- gente) llegan a ráfagas y cada uno la pedía, y el juego contestaba «demasiado rápido». Con 15 s
+-- aún saltaba en un campo de batalla (diag.throttle, 1.3.0): 30 s, y en campos de batalla y
+-- arenas los cambios de grupo no la piden (el grupo cambia sin parar y no son de la hermandad).
+local ROSTER_EVERY = 30
 local lastRoster = -math.huge
+function Roster:OnGroupChanged()
+	local _, instanceType = IsInInstance and IsInInstance()
+	if instanceType == "pvp" or instanceType == "arena" then return end
+	self:Request()
+end
 function Roster:Request()
 	if IsInGuild() and not LG:InTestMode() then
 		local now = GetTime()

@@ -719,6 +719,20 @@ function showNextToast()
 	C_Timer.After(TOAST_HOLD, function()
 		if toastFrame == t and t:IsShown() and not t.leave:IsPlaying() then t.leave:Play() end
 	end)
+	-- (1.3.1) Salida de seguridad: con la interfaz oculta o en una pantalla de carga las animaciones
+	-- no avanzan y la de salida no terminaba nunca; la cola se quedaba ocupada y no salía ningún
+	-- cartel más hasta el /reload. Si este sigue ahí pasado su tiempo, se quita a mano.
+	t.token = (t.token or 0) + 1
+	local token = t.token
+	C_Timer.After(TOAST_HOLD + 2, function()
+		if toastBusy and t.token == token then
+			t.enter:Stop(); t.leave:Stop(); if t.sweep then t.sweep:Stop() end
+			t:SetAlpha(0)
+			t:Hide()
+			toastBusy = false
+			showNextToast()
+		end
+	end)
 end
 
 local function queueToast(a)

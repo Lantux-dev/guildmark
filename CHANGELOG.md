@@ -1,5 +1,20 @@
 # Cambios · Changelog
 
+## 1.3.2 · 2026-12
+
+- **Fixed: all guild data could disappear at login.** In guilds with a lot of world PvP, the list of players the addon has seen (used to know which guild each enemy belongs to) grew to tens of thousands of entries in a few weeks. Past a certain size the game silently refuses to load the addon's saved file, so the addon started empty and asked for privacy consent again. The list now keeps the 15,000 most recent players (checked at login and before saving), which is far below that limit. Nothing else is trimmed. If it already happened to you, your old data is still in `WTF/Account/<account>/SavedVariables/Guildmark.lua.bak` (if you haven't logged in and out twice since): close the game and ask your guild's addon contact to help you recover it.
+- **Fixed: guild achievement toasts sometimes stopped appearing** until /reload. If a toast was showing while the interface was hidden or during a loading screen, its animation never finished and blocked the queue. Toasts now clear themselves after their time.
+- **Fixed: alerts (deaths, revenge, achievements) could be skipped.** The background work that recalculates achievements was restarted with every piece of new data, so in busy moments it never finished. It now finishes and runs again afterwards, and changes that only affect who is online no longer restart it.
+- "You're doing that too fast": the guild roster is requested at most every 30 seconds, and group changes inside battlegrounds and arenas no longer request it.
+
+---
+
+- **Arreglado: podían desaparecer todos los datos de la hermandad al entrar.** En hermandades con mucho JcJ en el mundo, la lista de jugadores que ha visto el addon (sirve para saber de qué hermandad es cada enemigo) llegó a decenas de miles de entradas en pocas semanas. A partir de cierto tamaño el juego se niega a cargar el archivo de guardado del addon sin avisar, así que el addon arrancaba vacío y volvía a pedir la privacidad. Ahora la lista se queda con los 15.000 jugadores más recientes (al entrar y antes de guardar), muy por debajo de ese límite. No se recorta nada más. Si ya te pasó, tus datos antiguos siguen en `WTF/Account/<cuenta>/SavedVariables/Guildmark.lua.bak` (si no has entrado y salido dos veces desde entonces): cierra el juego y pide ayuda al responsable del addon de tu hermandad para recuperarlos.
+- **Arreglado: a veces dejaban de salir los carteles de logros de hermandad** hasta hacer /reload. Si un cartel se mostraba con la interfaz oculta o en una pantalla de carga, su animación no terminaba y bloqueaba la cola. Ahora los carteles se quitan solos pasado su tiempo.
+- **Arreglado: se podían saltar avisos (muertes, venganzas, logros).** El cálculo de logros en segundo plano se reiniciaba con cada dato nuevo, y en momentos de mucho movimiento no terminaba nunca. Ahora termina y se repite después, y los cambios que solo afectan a quién está conectado ya no lo reinician.
+- «Lo estás haciendo demasiado rápido»: la lista de la hermandad se pide como mucho cada 30 segundos, y los cambios de grupo dentro de campos de batalla y arenas ya no la piden.
+
+
 ## 1.3.0 · 2026-11
 
 **PvE**

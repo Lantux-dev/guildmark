@@ -50,9 +50,19 @@ local function writeBackup()
 end
 ns.WriteBackup = writeBackup -- para las pruebas
 
+-- Al salir, antes de guardar: la caché de jugadores vistos con su tope (ver ns.CapGuildCache).
+local function onLogout()
+	if looksLoaded(GuildmarkDB) and ns.CapGuildCache then
+		for _, f in pairs(GuildmarkDB.factionrealm or {}) do
+			for _, g in pairs(type(f) == "table" and f.guilds or {}) do pcall(ns.CapGuildCache, g) end
+		end
+	end
+	writeBackup()
+end
+
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_LOGOUT")
-watcher:SetScript("OnEvent", writeBackup)
+watcher:SetScript("OnEvent", onLogout)
 
 -- Tu ficha tal como la tiene la hermandad: si guarda cuentas mayores (o fechas
 -- más antiguas) que las tuyas, es que perdiste datos; se recuperan.

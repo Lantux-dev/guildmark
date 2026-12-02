@@ -379,9 +379,14 @@ local SPIKE_MS = 20 -- a partir de aquí se nota como un tirón
 --   * Lua 5.1 no puede pausar dentro de un pcall ni de un comparador de table.sort: quien
 --     llama a código con pausas desde un pcall lo envuelve en ns.NoYield(1) / ns.NoYield(-1).
 --   * En combate no empieza ninguna tarea nueva.
+--   * (1.3.1) Con la hermandad conectada llegan datos sin parar (actividad, lista...): una tarea
+--     cancelada MAX_RESTARTS veces seguidas ya no se cancela, termina y se repite con lo nuevo.
+--     Y pedir una tarea que está en marcha la deja pendiente de repetir (antes se perdía): los
+--     carteles de logros podían no salir nunca.
 ---------------------------------------------------------------------------
 local BG_SLICE_MS = 4
-local bg = { queue = {}, queued = {}, noYield = 0 }
+-- (sin locales nuevos en este archivo: el bloque principal va justo de las 200 de Lua 5.1)
+local bg = { queue = {}, queued = {}, noYield = 0, rerun = {}, maxRestarts = 3 }
 function ns.InBackground()
 	return bg.co ~= nil and coroutine.running() == bg.co
 end
@@ -397,9 +402,24 @@ end
 function ns.CancelBackground()
 	if not bg.co or ns.InBackground() then return end
 	local job = bg.job
+	-- Cancelada ya demasiadas veces seguidas: que termine y se repita después con los datos nuevos.
+	if job and (job.restarts or 0) >= bg.maxRestarts then
+		bg.rerun[job.name] = true
+		return
+	end
 	bg.co, bg.job, bg.noYield = nil, nil, 0
 	if job and not bg.queued[job.name] then
+		job.restarts = (job.restarts or 0) + 1
 		table.insert(bg.queue, 1, job)
+		bg.queued[job.name] = true
+	end
+end
+-- Al acabar una tarea: si se pidió de nuevo mientras corría, vuelve a la cola (desde cero).
+function bg.requeueIfAsked(job)
+	if not job or not bg.rerun[job.name] then return end
+	bg.rerun[job.name] = nil
+	if not bg.queued[job.name] then
+		bg.queue[#bg.queue + 1] = { name = job.name, fn = job.fn }
 		bg.queued[job.name] = true
 	end
 end
@@ -421,9 +441,11 @@ local function bgStep()
 	if bg.co ~= co then return end -- se canceló desde dentro de este trozo
 	if not ok then
 		bg.co, bg.job = nil, nil
+		bg.requeueIfAsked(job)
 		if geterrorhandler then geterrorhandler()(err) end
 	elseif coroutine.status(co) == "dead" then
 		bg.co, bg.job = nil, nil
+		bg.requeueIfAsked(job)
 	end
 end
 -- ¿Hay algo en marcha o esperando? (pruebas y diagnóstico)
@@ -433,7 +455,9 @@ function ns.BackgroundFrame() return bgFrame end
 -- Pone una tarea en la cola (una sola por nombre). En las pruebas se ejecuta al momento.
 function ns.RunInBackground(name, fn)
 	if ns.SYNC_DATA_CHANGED or not CreateFrame then return fn() end
-	if bg.queued[name] or (bg.job and bg.job.name == name) then return end
+	if bg.queued[name] then return end
+	-- En marcha: lo que calcula ya puede no valer; se repite al terminar (antes se perdía la petición).
+	if bg.job and bg.job.name == name then bg.rerun[name] = true return end
 	bg.queue[#bg.queue + 1] = { name = name, fn = fn }
 	bg.queued[name] = true
 	if not bgFrame then
@@ -557,7 +581,9 @@ end
 -- light = "achievements": solo cuenta para logros (la ficha de un miembro sin cambio de nivel).
 function LG:DataChanged(light)
 	-- Lo que se calculaba en segundo plano ya no vale: vuelve a empezar con los datos nuevos.
-	if ns.CancelBackground then ns.CancelBackground() end
+	-- (1.3.1) Salvo si solo cambia quién está conectado o dónde (light = true): ni los logros ni
+	-- las insignias dependen de eso, y llega tan a menudo que las tareas no terminaban nunca.
+	if ns.CancelBackground and light ~= true then ns.CancelBackground() end
 	-- Partidas de JcE (cachés de LFG.lua): baratas de invalidar, se recalculan al pedirlas.
 	if ns.InvalidateRuns then ns.InvalidateRuns() end
 	if not light then
@@ -683,7 +709,8 @@ end
 -- Devuelve false si el evento no está disponible.
 -- Chivato del «Estás haciendo eso demasiado rápido» (el aviso rojo del juego cuando algo se
 -- llama más de lo que el servidor permite): cada llamada con límite del addon se apunta con
--- ns.MarkApiCall y, si sale el aviso, se dice en el chat cuál fue la última (o que no fuimos).
+-- ns.MarkApiCall y, si sale el aviso, se apunta cuál fue la última (o que no fuimos) en
+-- diag.throttle; en el chat solo con el modo debug.
 do
 	local recent = {} -- [nombre] = GetTime() de la última llamada
 	function ns.MarkApiCall(name) recent[name] = GetTime() end
@@ -741,7 +768,9 @@ do
 			local parts = {}
 			for i = 1, math.min(5, #calls) do parts[i] = ("%s (%.1f s)"):format(calls[i].name, calls[i].ago) end
 			local who = table.concat(parts, ", ")
-			LG:Print(#calls > 0 and (L["Aviso «demasiado rápido». Llamadas con límite justo antes: %s"]):format(who)
+			-- En silencio (1.3.1): el aviso del juego ya molesta bastante; se apunta en diag.throttle
+			-- y solo se escribe en el chat con el modo debug.
+			LG:Debug(#calls > 0 and (L["Aviso «demasiado rápido». Llamadas con límite justo antes: %s"]):format(who)
 				or L["Aviso «demasiado rápido»: ningún addon ni el juego llamó a nada vigilado en los 3 s anteriores."])
 			local diag = LG.db.global.diag
 			diag.throttle = diag.throttle or {}
@@ -903,6 +932,22 @@ function LG:WipeMyData()
 	self:DataChanged()
 end
 
+-- La caché de jugadores vistos (guildCache) es lo que más crece: con mucho JcJ pasó de 69.000
+-- entradas en 30 días. El Lua del juego no carga un archivo de guardado con más de 262.143
+-- valores distintos (lo descarta sin avisar y el addon arranca vacío), así que se queda con
+-- las más recientes. Se llama al entrar (Prune) y al salir, antes de guardar (Backup.lua).
+function ns.CapGuildCache(g, max)
+	max = max or 15000
+	local cache = g and g.guildCache
+	if type(cache) ~= "table" then return 0 end
+	local list = {}
+	for guid, c in pairs(cache) do list[#list + 1] = { guid, type(c) == "table" and c.t or 0 } end
+	if #list <= max then return 0 end
+	table.sort(list, function(a, b) return a[2] > b[2] end)
+	for i = max + 1, #list do cache[list[i][1]] = nil end
+	return #list - max
+end
+
 -- Limpia datos viejos para que el archivo de guardado no crezca sin límite.
 function LG:Prune()
 	local now = ns.Now()
@@ -922,6 +967,7 @@ function LG:Prune()
 		for guid, c in pairs(g.guildCache) do
 			if now - (c.t or 0) > 30 * 86400 then g.guildCache[guid] = nil end
 		end
+		ns.CapGuildCache(g)
 		ns.PruneOrders(g)
 		if ns.PruneLFG then ns.PruneLFG(g) end
 		ns.PruneEvents(g)

@@ -1128,10 +1128,45 @@ do
 		end)
 		runAll()
 		assert(measured, "segundo plano: PerfStart/PerfStop y enviar desde una tarea de fondo")
+		-- (1.3.1) Pedirla mientras corre: se repite al terminar (antes la petición se perdía y el
+		-- cartel del logro conseguido entretanto no salía).
+		local again = 0
+		local function slow() again = again + 1; ns.InvalidateScores(); ns.Scores() end
+		ns.RunInBackground("otra", slow)
+		runAll(function(step) if step == 2 then ns.RunInBackground("otra", slow) end end)
+		assert(again == 2, "segundo plano: pedida mientras corre, se repite (" .. again .. ")")
+		-- Un cambio solo de conectados/actividad (light = true) no la cancela.
+		local lightRuns = 0
+		ns.RunInBackground("ligera", function() lightRuns = lightRuns + 1; ns.InvalidateScores(); ns.Scores() end)
+		runAll(function(step) if step == 2 then LG:DataChanged(true) end end)
+		assert(lightRuns == 1, "segundo plano: un cambio de actividad no la reinicia (" .. lightRuns .. ")")
+		-- Datos nuevos sin parar: tras varias cancelaciones seguidas termina igualmente (y se repite).
+		local starved, finished = 0, 0
+		ns.RunInBackground("hambre", function() starved = starved + 1; ns.InvalidateScores(); ns.Scores(); finished = finished + 1 end)
+		-- Datos nuevos en cada frame durante 400 frames (una ráfaga larga): tiene que haber terminado
+		-- alguna vez DURANTE la ráfaga, no solo cuando por fin para.
+		local finishedDuring
+		runAll(function(step)
+			if step <= 400 then LG:DataChanged() end
+			if step == 400 then finishedDuring = finished end
+		end)
+		assert((finishedDuring or 0) >= 1, "segundo plano: con datos nuevos sin parar termina igualmente (" .. starved .. " intentos)")
 		ns.SYNC_DATA_CHANGED = true
 		assert(runs == 2 and final and final[me] and final[me].merits == fgScores[me].merits, "segundo plano: cancelado por datos nuevos y repetido (" .. runs .. ")")
 		FAKE_MS_STEP = nil
 		print_(("OK segundo plano: %d frames, mismo resultado, se repite si cambian los datos"):format(steps))
+	end
+	-- (1.3.2) Tope de la caché de jugadores vistos: con 69.000 entradas el archivo de guardado
+	-- pasó el límite de valores del Lua del juego y no se cargó (el addon arrancó vacío).
+	do
+		local fake = { guildCache = {} }
+		for i = 1, 20 do fake.guildCache["Player-1-" .. i] = { guild = "X", t = 1000 + i } end
+		local removed = ns.CapGuildCache(fake, 5)
+		local left, oldest = 0, math.huge
+		for _, c in pairs(fake.guildCache) do left = left + 1; oldest = math.min(oldest, c.t) end
+		assert(removed == 15 and left == 5 and oldest == 1016, "caché: se queda con las 5 más recientes (" .. left .. ", " .. oldest .. ")")
+		assert(ns.CapGuildCache({ guildCache = { a = { t = 1 } } }, 5) == 0, "caché: por debajo del tope no toca nada")
+		print_("OK caché de jugadores vistos con tope (se quedan las más recientes)")
 	end
 	-- Tiempos: mejor marca por mazmorra.
 	local times = ns.DungeonTimes()
